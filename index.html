@@ -187,16 +187,34 @@ const isAI=p=>S&&S.mode==='ai'&&p===1;
 const tileAt=k=>S.board[k];
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
+// Random starting map: 3 different tiles in a random cluster with random rotations.
+// Shared edges must match and all land must form one connected piece.
+const START_SHAPES=[[[0,0],[-1,1],[0,1]],[[0,0],[1,0],[0,1]]],START_ROW=[[-1,0],[0,0],[1,0]];
+function landConnected(board){const nodes={},par=[];const f=i=>par[i]===i?i:(par[i]=f(par[i]));
+ for(const k in board){const T=board[k];info(T.t,T.r).land.forEach((_,i)=>{nodes[k+'|'+i]=par.length;par.push(par.length)})}
+ for(const k in board){const T=board[k],I=info(T.t,T.r),[q,r]=unkey(k);
+  I.land.forEach((rg,i)=>{for(const d of rg){const nk=key(q+DIRS[d][0],r+DIRS[d][1]),N=board[nk];if(!N)continue;
+   const j=regionOf(info(N.t,N.r).land,opp(d));if(j>=0)par[f(nodes[k+'|'+i])]=f(nodes[nk+'|'+j])}})}
+ return new Set(par.map((_,i)=>f(i))).size===1}
+function randomStart(row){
+ for(let tries=0;tries<5000;tries++){
+  const cells=row?START_ROW:START_SHAPES[Math.floor(Math.random()*START_SHAPES.length)];
+  const ids=shuffle([...TILES.keys()]).slice(0,3),board={};
+  cells.forEach(([q,r],i)=>board[key(q,r)]={t:ids[i],r:Math.floor(Math.random()*6),p:null});
+  let ok=true;
+  for(const k in board){const[q,r]=unkey(k),E=info(board[k].t,board[k].r).E;
+   for(let d=0;d<6&&ok;d++){const N=board[key(q+DIRS[d][0],r+DIRS[d][1])];if(N&&info(N.t,N.r).E[opp(d)]!==E[d])ok=false}}
+  if(!ok||!landConnected(board))continue;
+  const plains=Object.values(board).reduce((n,T)=>n+info(T.t,T.r).E.filter(e=>e==='P').length,0);
+  if(plains<6)continue; // keep enough open land to build on
+  return board}
+ return{[key(0,0)]:{t:0,r:0,p:null},[key(-1,1)]:{t:1,r:0,p:null},[key(0,1)]:{t:2,r:0,p:null}}}
+
 function newGame(mode,easy,remove){
  clearTimeout(ui.aiTimer);
- S={mode,phase:'explore',board:{},deck:shuffle([...Array(TILES.length-3).keys()].map(i=>i+3)),discards:[],reserve:null,cur:null,curSrc:null,step:null,last:null,
+ const start=randomStart(mode==='solo'&&easy);const used=new Set(Object.values(start).map(T=>T.t));
+ S={mode,phase:'explore',board:start,deck:shuffle([...TILES.keys()].filter(i=>!used.has(i))),discards:[],reserve:null,cur:null,curSrc:null,step:null,last:null,
   turn:mode==='solo'?0:(Math.random()<.5?0:1),players:[{lh:4,vk:20},{lh:4,vk:20}],settleStarter:null,trashed:0,removed:0,result:null};
- if(mode==='solo'&&easy){ // three starters in a row, find matching rotations
-  outer:for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++){const A=info(0,a).E,B=info(2,b).E,C=info(1,c).E;
-   if(A[0]===B[3]&&B[0]===C[3]){S.board[key(-1,0)]={t:0,r:a,p:null};S.board[key(0,0)]={t:2,r:b,p:null};S.board[key(1,0)]={t:1,r:c,p:null};break outer}}
-  if(!Object.keys(S.board).length)easy=false;
- }
- if(!easy||mode!=='solo'){S.board[key(0,0)]={t:0,r:0,p:null};S.board[key(-1,1)]={t:1,r:0,p:null};S.board[key(0,1)]={t:2,r:0,p:null}}
  if(mode==='solo'&&remove){S.deck.splice(0,remove);S.removed=remove}
  ui.userView=false;closeOv();
  toast(mode==='solo'?'Solo game — place your first tile':`${NAMES()[S.turn]} ${S.turn===0&&mode==='ai'?'go':'goes'} first`);
