@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fjordheim</title>
+<meta name="theme-color" content="#2c6fae">
+<meta name="description" content="A hex tile-laying game of fjords, longhouses and vikings. Solo, 2-player, or vs computer.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm Nordic tabletop — cool sea, bone and slate pieces
+   IDEA: a board game box opened on a blue table
+   PICTURE: the hex map itself, full-bleed, is the picture
+   COLOUR/TYPE: sea blue field, cyan accent, bone + slate; Josefin Sans
+   LAYOUT: thin header, map fills, a card-like tray docks at the bottom */
+:root{--sea:#2c6fae;--sea2:#1f5590;--deep:#173f6b;--ink:#13263b;--paper:#dfeaf6;--paper2:#c9dbee;--cyan:#6ff0ff;--bone:#f2e9d8;--slate:#4d5258;--gold:#ffd55a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sea);color:var(--ink);font:16px/1.45 "Josefin Sans",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;font-weight:600}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;color:#fff}
+header h1{margin:0;font-weight:300;font-size:26px;letter-spacing:.06em;flex:1;line-height:1}
+header h1 small{display:block;font-size:11px;letter-spacing:.35em;color:var(--cyan);font-weight:600}
+.ib{background:rgba(255,255,255,.14);color:#fff;min-width:44px;padding:8px 12px}
+#status{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:0 12px 6px;color:#e8f3ff;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.18);border-radius:20px;padding:4px 10px;white-space:nowrap}
+.chip.on{background:var(--gold);color:var(--ink);font-weight:700}
+.sw{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.5)}
+#boardwrap{flex:1;position:relative;touch-action:none}
+#board{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tray{background:var(--paper);border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.25);min-height:96px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{font-size:15px;flex:1 1 180px}
+.msg b{color:var(--sea2)}
+.pri{background:var(--sea);color:#fff}
+.sec{background:var(--paper2);color:var(--ink)}
+.thumb{width:72px;height:72px;flex:none;display:block}
+.thumbs{display:flex;gap:6px;overflow-x:auto;padding:2px}
+.thumbs button{padding:2px;background:var(--paper2);min-height:0}
+.thumbs button.ok{outline:2px solid var(--sea)}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center;z-index:30}
+#toast.show{opacity:.95}
+.ov{position:fixed;inset:0;background:rgba(10,30,55,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.ov.show{display:flex}
+.card{background:var(--paper);border-radius:18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.card h2{margin:0 0 6px;font-size:30px;font-weight:300;letter-spacing:.04em;color:var(--sea2)}
+.card h3{margin:18px 0 4px;font-size:18px;color:var(--sea2)}
+.card p,.card li{font-size:16px;margin:4px 0}
+.modes{display:grid;gap:10px;margin:14px 0}
+.modes button{text-align:left;padding:14px 16px;background:#fff;color:var(--ink);font-size:18px}
+.modes button span{display:block;font-weight:400;font-size:14px;color:#456}
+.opts{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:15px;background:#fff;border-radius:12px;padding:10px 12px}
+.opts label{display:flex;gap:6px;align-items:center;min-height:36px}
+.opts input[type=checkbox]{width:20px;height:20px}
+.opts select{font:inherit;font-size:16px;padding:4px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0}
+td,th{padding:6px 8px;border-bottom:1px solid var(--paper2);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:44px;font-weight:300;color:var(--sea2);line-height:1}
+.fine{font-size:13px;color:#456}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:.9}}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><small>THE GAME OF</small>FJORDHEIM</h1>
+    <button class="ib" id="bFit" aria-label="Fit map to screen">⤢</button>
+    <button class="ib" id="bRules">Rules</button>
+    <button class="ib" id="bMenu">Menu</button>
+  </header>
+  <div id="status"></div>
+  <div id="boardwrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div id="tray"></div>
+</div>
+<div id="toast"></div>
+
+<div class="ov" id="ovMenu"><div class="card">
+  <h2>New game</h2>
+  <p class="fine">Lay hex tiles to build a coastline, found longhouses, then spread your vikings across the plains.</p>
+  <div class="modes">
+    <button data-mode="ai">Versus computer<span>You against a computer clan</span></button>
+    <button data-mode="2p">Two players<span>Pass the device between turns</span></button>
+    <button data-mode="solo">Solo<span>Chase the high score — up to 58</span></button>
+  </div>
+  <div class="opts">
+    <b>Solo options</b>
+    <label><input type="checkbox" id="optEasy"> Easier start (tiles in a row)</label>
+    <label>Remove tiles <select id="optRemove"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="sec" id="bResume" style="display:none">Continue saved game</button>
+    <button class="sec" id="bCloseMenu">Close</button>
+  </div>
+  <p class="fine" style="margin-top:14px">Unofficial fan implementation of the rules of <i>Small Fjords</i> by Franz-Benno Delonge (solo rules by Arnaud Charpentier), published by Grail Games. Not affiliated with or endorsed by the publisher. All tile art here is original and drawn in code.</p>
+</div></div>
+
+<div class="ov" id="ovRules"><div class="card">
+  <h2>How to play</h2>
+  <p>Two clans explore a coastline, then race to claim as much of its plains as they can. Most vikings placed wins.</p>
+  <h3>1 · Exploration</h3>
+  <ul>
+    <li>On your turn, draw a tile (or take a face-up discarded tile instead) and add it to the map.</li>
+    <li>It must touch <b>at least 2</b> tiles, and every edge must match its neighbour: plains to plains, mountain to mountain, sea to sea.</li>
+    <li>It may not create a separate island of land — all land must stay joined. Leaving holes in the map is fine.</li>
+    <li>If a drawn tile fits nowhere, it is discarded face up and you draw again.</li>
+    <li>After placing, you may put one of your 4 longhouses on that tile (it needs plains). Longhouses never move, and any not placed by the end of this phase are lost.</li>
+    <li>The phase ends after the turn in which the last tile is drawn.</li>
+  </ul>
+  <h3>2 · Settlement</h3>
+  <ul>
+    <li>Take turns placing one viking on an empty tile next to one of your longhouses or vikings.</li>
+    <li>You must be able to walk there over plains: sea, mountains and the other clan's pieces block the way. One piece per tile.</li>
+    <li>If you can't place, you're out for the rest of the phase. It ends when neither clan can place.</li>
+  </ul>
+  <h3>Winning</h3>
+  <p>Most vikings placed wins; on a tie, whoever went second in the settlement phase wins. If you run out of vikings, tiles only you could ever reach still count for you.</p>
+  <h3>Solo</h3>
+  <ul>
+    <li>Each turn: draw and place a tile — it only needs to touch 1 tile.</li>
+    <li>You may hold one tile in reserve, but must play it before reserving another.</li>
+    <li>If you place a longhouse, a viking is put on every neighbouring tile reachable over plains. Tiles placed next to a longhouse later get a viking automatically.</li>
+    <li>When your colour runs out, the other colour is used.</li>
+  </ul>
+  <h3>Solo scoring</h3>
+  <table>
+    <tr><td>Each viking on the map</td><td class="n">+1</td></tr>
+    <tr><td>Each viking of the second colour (extra)</td><td class="n">+2</td></tr>
+    <tr><td>Each tile in your largest connected sea</td><td class="n">+1</td></tr>
+    <tr><td>Each sea tile not joined to other sea</td><td class="n">−1</td></tr>
+  </table>
+  <p class="fine">30 or less: keep trying · 31–34: excellent · 35–38: thriving · 39–57: nearly mastered · 58: perfect.</p>
+  <div class="row" style="margin-top:12px"><button class="pri" id="bCloseRules">Got it</button></div>
+</div></div>
+
+<script>
+{
+// ---------- geometry ----------
+const SQ3=Math.sqrt(3), R=50;
+const DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]; // E,SE,SW,W,NW,NE (pointy-top, y down)
+const opp=d=>(d+3)%6;
+const key=(q,r)=>q+','+r;
+const unkey=k=>k.split(',').map(Number);
+const px=(q,r)=>[R*SQ3*(q+r/2),R*1.5*r];
+const VERT=[0,1,2,3,4,5].map(i=>{const a=(60*i-30)*Math.PI/180;return[Math.cos(a),Math.sin(a)]});
+const HEXPTS=s=>VERT.map(v=>(v[0]*s).toFixed(1)+','+(v[1]*s).toFixed(1)).join(' ');
+function axRound(q,r){let x=q,z=r,y=-x-z,rx=Math.round(x),ry=Math.round(y),rz=Math.round(z);const dx=Math.abs(rx-x),dy=Math.abs(ry-y),dz=Math.abs(rz-z);if(dx>dy&&dx>dz)rx=-ry-rz;else if(dy>dz)ry=-rx-rz;else rz=-rx-ry;return[rx,rz]}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ---------- tiles ----------  edges E,SE,SW,W,NW,NE ; centre terrain ; decoration ; count
+const DEFS=[
+ ['PPPPPP','P','forest',1],['PMMPPP','P',null,1],['WMMPPW','P',null,1], // 3 starting tiles
+ ['PPPPPP','P','forest',2],['PPPPPP','P',null,2],['PPPPPM','P',null,2],['PPPPMM','P',null,3],
+ ['PPMPPM','M',null,2],['PPPMMM','P',null,2],['PPPPPW','P',null,3],['PPPPWW','P',null,3],
+ ['PPPWWW','P',null,2],['PPWPPW','W',null,2],['PPMMWW','P',null,3],['PMWWPP','P',null,2],
+ ['PWWWWW','W',null,1],['PPWWWW','W',null,2],['MMWWPP','P',null,1],['MPWWWW','W',null,1]];
+const TILES=[];for(const[e,c,deco,n]of DEFS)for(let i=0;i<n;i++)TILES.push({e,c,deco:deco||(c==='P'&&e==='PPPPPP'?'meadow':null)});
+
+function rotE(id,rot){const e=TILES[id].e,o=[];for(let d=0;d<6;d++)o[d]=e[(d-rot+6)%6];return o}
+function runsOf(E,pred){const idx=[0,1,2,3,4,5].filter(d=>pred(E[d]));if(idx.length===6)return[idx];if(!idx.length)return[];
+ let s=0;while(!(pred(E[s])&&!pred(E[(s+5)%6])))s++;const out=[];let cur=null;
+ for(let i=0;i<6;i++){const d=(s+i)%6;if(pred(E[d])){if(!cur){cur=[];out.push(cur)}cur.push(d)}else cur=null}return out}
+const allOf=(E,t)=>[0,1,2,3,4,5].filter(d=>E[d]===t);
+const INFO={};
+function info(id,rot){const k=id*6+rot;if(INFO[k])return INFO[k];const E=rotE(id,rot),c=TILES[id].c;
+ const plains=c==='P'?[allOf(E,'P')]:runsOf(E,t=>t==='P');
+ const land=c==='W'?runsOf(E,t=>t!=='W'):[[0,1,2,3,4,5].filter(d=>E[d]!=='W')];
+ const water=c==='W'?[allOf(E,'W')]:runsOf(E,t=>t==='W');
+ return INFO[k]={E,c,plains,land,water,hasWater:c==='W'||E.includes('W')}}
+const regionOf=(list,d)=>list.findIndex(r=>r.includes(d));
+
+// ---------- state ----------
+let S=null;
+const ui={sel:null,rot:0,opts:null,optsFor:null,userView:false,aiTimer:null};
+const NAMES=()=>S.mode==='ai'?['You','Computer']:S.mode==='solo'?['You','']:['White','Grey'];
+const isAI=p=>S&&S.mode==='ai'&&p===1;
+const tileAt=k=>S.board[k];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function newGame(mode,easy,remove){
+ clearTimeout(ui.aiTimer);
+ S={mode,phase:'explore',board:{},deck:shuffle([...Array(TILES.length-3).keys()].map(i=>i+3)),discards:[],reserve:null,cur:null,curSrc:null,step:null,last:null,
+  turn:mode==='solo'?0:(Math.random()<.5?0:1),players:[{lh:4,vk:20},{lh:4,vk:20}],settleStarter:null,trashed:0,removed:0,result:null};
+ if(mode==='solo'&&easy){ // three starters in a row, find matching rotations
+  outer:for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++){const A=info(0,a).E,B=info(2,b).E,C=info(1,c).E;
+   if(A[0]===B[3]&&B[0]===C[3]){S.board[key(-1,0)]={t:0,r:a,p:null};S.board[key(0,0)]={t:2,r:b,p:null};S.board[key(1,0)]={t:1,r:c,p:null};break outer}}
+  if(!Object.keys(S.board).length)easy=false;
+ }
+ if(!easy||mode!=='solo'){S.board[key(0,0)]={t:0,r:0,p:null};S.board[key(-1,1)]={t:1,r:0,p:null};S.board[key(0,1)]={t:2,r:0,p:null}}
+ if(mode==='solo'&&remove){S.deck.splice(0,remove);S.removed=remove}
+ ui.userView=false;closeOv();
+ toast(mode==='solo'?'Solo game — place your first tile':`${NAMES()[S.turn]} ${S.turn===0&&mode==='ai'?'go':'goes'} first`);
+ startTurn();
+}
+
+// ---------- placement legality ----------
+const need=()=>S.mode==='solo'?1:2;
+function canPlaceAt(q,r,id,rot){if(S.board[key(q,r)])return false;const I=info(id,rot);let n=0;const has=[];
+ for(let d=0;d<6;d++){const N=S.board[key(q+DIRS[d][0],r+DIRS[d][1])];if(N){n++;has[d]=true;if(info(N.t,N.r).E[opp(d)]!==I.E[d])return false}}
+ if(n<need())return false;for(const L of I.land)if(!L.some(d=>has[d]))return false;return true}
+function candidateCells(){const set=new Set();for(const k in S.board){const[q,r]=unkey(k);for(const[dq,dr]of DIRS){const nk=key(q+dq,r+dr);if(!S.board[nk])set.add(nk)}}return[...set]}
+function legalOptions(id){const out=[];for(const k of candidateCells()){const[q,r]=unkey(k);for(let rot=0;rot<6;rot++)if(canPlaceAt(q,r,id,rot))out.push({k,rot})}return out}
+function optsMap(){if(ui.optsFor!==S.cur){ui.optsFor=S.cur;const m={};for(const o of legalOptions(S.cur))(m[o.k]=m[o.k]||[]).push(o.rot);ui.opts=m}return ui.opts}
+
+// ---------- turn flow ----------
+function startTurn(){ui.sel=null;
+ if(S.mode==='solo'){
+  if(!S.deck.length&&S.reserve==null)return endSolo();
+  if(S.reserve!=null&&S.deck.length&&legalOptions(S.reserve).length){S.step='choose';return commit()}
+  return drawTile();
+ }
+ if(S.discards.length&&S.deck.length&&S.discards.some(id=>legalOptions(id).length)){S.step='choose';return commit()}
+ drawTile();
+}
+function drawTile(){
+ for(;;){
+  if(!S.deck.length){
+   if(S.mode==='solo'){if(S.reserve!=null&&legalOptions(S.reserve).length){setCur(S.reserve,'reserve');S.reserve=null;return commit()}
+    if(S.reserve!=null){S.trashed++;S.reserve=null}return endSolo()}
+   return beginSettle(S.turn);
+  }
+  const id=S.deck.pop();
+  if(legalOptions(id).length){setCur(id,'deck');return commit()}
+  if(S.mode==='solo'){if(S.reserve==null){S.reserve=id;toast('That tile fits nowhere — moved to your reserve')}else{S.trashed++;toast('That tile fits nowhere — discarded')}}
+  else{S.discards.push(id);toast(`Drawn tile fits nowhere — discarded face up`);if(!S.deck.length){toast(`Last tile couldn't be placed — ${NAMES()[S.turn]} starts settlement`);return beginSettle(S.turn)}}
+ }
+}
+function setCur(id,src){S.cur=id;S.curSrc=src;S.step='place';ui.sel=null;ui.rot=0;ui.optsFor=null}
+function chooseDraw(){drawTile()}
+function chooseReserve(){setCur(S.reserve,'reserve');S.reserve=null;commit()}
+function chooseDiscard(i){const id=S.discards[i];if(!legalOptions(id).length)return;S.discards.splice(i,1);setCur(id,'discard');commit()}
+function setAside(){if(S.mode!=='solo'||S.reserve!=null||S.curSrc!=='deck'||!S.deck.length)return;S.reserve=S.cur;S.cur=null;drawTile()}
+
+function placeSelected(){if(!ui.sel)return;const rots=optsMap()[ui.sel];if(!rots||!rots.includes(ui.rot))return;
+ S.board[ui.sel]={t:S.cur,r:ui.rot,p:null};S.last=ui.sel;S.cur=null;ui.sel=null;ui.optsFor=null;
+ const I=info(S.board[S.last].t,S.board[S.last].r);const hasPlains=I.plains.some(r=>r.length);
+ if(S.mode==='solo'){if(hasPlains&&soloSupply('lh')!=null){S.step='longhouse';return commit()}soloAuto(S.last);return startTurn()}
+ if(hasPlains&&S.players[S.turn].lh>0){S.step='longhouse';return commit()}
+ endExploreTurn();
+}
+function placeLonghouse(reg){const T=S.board[S.last];
+ if(S.mode==='solo'){const col=soloTake('lh');T.p={o:0,k:'L',reg,col};
+  const[q,r]=unkey(S.last);const I=info(T.t,T.r);
+  for(const d of I.plains[reg]){const nk=key(q+DIRS[d][0],r+DIRS[d][1]);const N=S.board[nk];if(!N||N.p)continue;const ri=regionOf(info(N.t,N.r).plains,opp(d));if(ri<0)continue;const c=soloTake('vk');if(c==null)break;N.p={o:0,k:'V',reg:ri,col:c}}
+  return startTurn()}
+ S.players[S.turn].lh--;T.p={o:S.turn,k:'L',reg,col:S.turn};endExploreTurn()}
+function skipLonghouse(){if(S.mode==='solo'){soloAuto(S.last);return startTurn()}endExploreTurn()}
+function endExploreTurn(){if(!S.deck.length){toast('All tiles drawn — settlement begins!');return beginSettle(1-S.turn)}S.turn=1-S.turn;startTurn()}
+
+// ---------- solo helpers ----------
+function soloSupply(kind){const P=S.players;return P[0][kind]>0?0:P[1][kind]>0?1:null}
+function soloTake(kind){const c=soloSupply(kind);if(c!=null)S.players[c][kind]--;return c}
+function soloAuto(k){const T=S.board[k];if(T.p)return;const[q,r]=unkey(k);const I=info(T.t,T.r);
+ for(let d=0;d<6;d++){if(I.E[d]!=='P')continue;const N=S.board[key(q+DIRS[d][0],r+DIRS[d][1])];if(!N||!N.p||N.p.k!=='L')continue;
+  const NI=info(N.t,N.r);if(!NI.plains[N.p.reg].includes(opp(d)))continue;const c=soloTake('vk');if(c==null)return;T.p={o:0,k:'V',reg:regionOf(I.plains,d),col:c};return}}
+function waterScore(){ // largest connected sea (tiles) and isolated sea tiles
+ const nodes=[],idx={};for(const k in S.board){const T=S.board[k];const I=info(T.t,T.r);if(!I.hasWater)continue;
+  const regs=I.water.length?I.water:[[]];regs.forEach((rg,i)=>{idx[k+'|'+i]=nodes.length;nodes.push({k,rg})})}
+ const par=nodes.map((_,i)=>i);const f=i=>par[i]===i?i:(par[i]=f(par[i]));
+ const linked=new Set();
+ nodes.forEach((n,i)=>{const[q,r]=unkey(n.k);for(const d of n.rg){const nk=key(q+DIRS[d][0],r+DIRS[d][1]);const N=S.board[nk];if(!N)continue;
+  const ri=regionOf(info(N.t,N.r).water,opp(d));if(ri<0)continue;const j=idx[nk+'|'+ri];par[f(i)]=f(j);linked.add(n.k);linked.add(nk)}});
+ const comp={};nodes.forEach((n,i)=>{(comp[f(i)]=comp[f(i)]||new Set()).add(n.k)});
+ let best=0;for(const c in comp)best=Math.max(best,comp[c].size);
+ const waterTiles=new Set(nodes.map(n=>n.k));let iso=0;for(const k of waterTiles)if(!linked.has(k))iso++;
+ return{best,iso}}
+function endSolo(){let v0=0,v1=0;for(const k in S.board){const p=S.board[k].p;if(p&&p.k==='V')p.col===0?v0++:v1++}
+ const w=waterScore();const total=v0+v1+2*v1+w.best-w.iso;
+ S.phase='over';S.step=null;S.result={solo:true,v0,v1,best:w.best,iso:w.iso,total};commit()}
+
+// ---------- settlement ----------
+function settleMoves(p,board=S.board){const res={};for(const k in board){const T=board[k];if(!T.p||T.p.o!==p)continue;const[q,r]=unkey(k);const R0=info(T.t,T.r).plains[T.p.reg]||[];
+ for(const d of R0){const nk=key(q+DIRS[d][0],r+DIRS[d][1]);const N=board[nk];if(!N||N.p)continue;const NI=info(N.t,N.r);const ri=regionOf(NI.plains,opp(d));if(ri<0)continue;
+  if(!(nk in res)||NI.plains[ri].length>NI.plains[res[nk]].length)res[nk]=ri}}return res}
+const canSettle=p=>S.players[p].vk>0&&Object.keys(settleMoves(p)).length>0;
+function beginSettle(st){S.phase='settle';S.settleStarter=st;S.turn=st;S.cur=null;S.step='settle';settleAdvance()}
+function settleAdvance(){if(!canSettle(0)&&!canSettle(1))return end2P();if(!canSettle(S.turn))S.turn=1-S.turn;commit()}
+function placeViking(k){const m=settleMoves(S.turn);if(!(k in m))return;S.board[k].p={o:S.turn,k:'V',reg:m[k],col:S.turn};S.players[S.turn].vk--;S.turn=1-S.turn;settleAdvance()}
+function walkDist(p){ // BFS over empty plains from p's pieces
+ const dist={},q=[],seen=new Set();for(const k in S.board){const T=S.board[k];if(T.p&&T.p.o===p){q.push([k,T.p.reg,0]);seen.add(k+'|'+T.p.reg)}}
+ while(q.length){const[k,reg,d0]=q.shift();const T=S.board[k];const[qq,rr]=unkey(k);
+  for(const d of info(T.t,T.r).plains[reg]||[]){const nk=key(qq+DIRS[d][0],rr+DIRS[d][1]);const N=S.board[nk];if(!N||N.p)continue;const ri=regionOf(info(N.t,N.r).plains,opp(d));if(ri<0)continue;
+   const sk=nk+'|'+ri;if(seen.has(sk))continue;seen.add(sk);if(!(nk in dist)||dist[nk]>d0+1)dist[nk]=d0+1;q.push([nk,ri,d0+1])}}
+ return dist}
+function end2P(){const sc=[0,1].map(p=>20-S.players[p].vk);const bonus=[0,0];
+ for(const p of[0,1])if(S.players[p].vk===0){const a=walkDist(p),b=walkDist(1-p);for(const k in a)if(!(k in b))bonus[p]++}
+ const tot=[sc[0]+bonus[0],sc[1]+bonus[1]];const winner=tot[0]>tot[1]?0:tot[1]>tot[0]?1:1-S.settleStarter;
+ S.phase='over';S.step=null;S.result={solo:false,sc,bonus,tot,winner,tie:tot[0]===tot[1]};commit()}
+
+// ---------- computer player ----------
+function maybeAI(){clearTimeout(ui.aiTimer);if(!S||S.phase==='over'||!isAI(S.turn))return;ui.aiTimer=setTimeout(aiAct,700)}
+function lhValue(q,r,I,reg){let v=0;for(const d of I.plains[reg]){const nk=key(q+DIRS[d][0],r+DIRS[d][1]);const N=S.board[nk];
+  if(!N)v+=1;else if(!N.p&&info(N.t,N.r).E[opp(d)]==='P')v+=1.6;else if(N.p&&N.p.o!==1)v-=1.5}
+ for(let d=0;d<6;d++){const N=S.board[key(q+DIRS[d][0],r+DIRS[d][1])];if(N&&N.p&&N.p.k==='L'&&N.p.o===1)v-=1}return v}
+function bestReg(q,r,I){let b=0,bv=-1e9;I.plains.forEach((rg,i)=>{if(!rg.length)return;const v=lhValue(q,r,I,i);if(v>bv){bv=v;b=i}});return[b,bv]}
+function aiAct(){if(!isAI(S.turn))return;
+ if(S.step==='choose')return chooseDraw();
+ if(S.step==='place'){const lh=S.players[1].lh;let best=null,bs=-1e9;
+  for(const k in optsMap())for(const rot of ui.opts[k]){const[q,r]=unkey(k);const I=info(S.cur,rot);let s=Math.random()*1.2;
+   if(lh>0&&I.plains.some(x=>x.length))s+=bestReg(q,r,I)[1];else s+=I.E.filter(e=>e==='P').length*.2;if(s>bs){bs=s;best={k,rot}}}
+  ui.sel=best.k;ui.rot=best.rot;render();ui.aiTimer=setTimeout(()=>{placeSelected()},550);return}
+ if(S.step==='longhouse'){const T=S.board[S.last];const[q,r]=unkey(S.last);const I=info(T.t,T.r);const[reg,v]=bestReg(q,r,I);
+  const turnsLeft=Math.ceil(S.deck.length/2)+1;if(v>=4||turnsLeft<=S.players[1].lh)return placeLonghouse(reg);return skipLonghouse()}
+ if(S.step==='settle'){const m=settleMoves(1);let best=null,bs=-1e9;
+  for(const k in m){const T=S.board[k];T.p={o:1,k:'V',reg:m[k],col:1};const a=walkDist(1),b=walkDist(0);T.p=null;let s=Math.random()*.1;
+   const ks=new Set([...Object.keys(a),...Object.keys(b)]);for(const t of ks){const x=a[t]??1e9,y=b[t]??1e9;if(x<y)s+=1;else if(y<x)s-=1}
+   const pre=walkDist(0);if(k in pre)s+=.4;if(s>bs){bs=s;best=k}}
+  return placeViking(best)}
+}
+
+// ---------- persistence ----------
+const SAVE='fjordheim-save-v1';
+function commit(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}render();maybeAI()}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE));return s&&s.board&&s.phase!=='over'?s:null}catch(e){return null}}
+
+// ---------- drawing ----------
+const COL={P:'#9cbc47',M:'#eef3f6',W:'url(#gw)'};
+function blob(run,kind,s,depthMul,rand){const k=run.length;const d1=run[0];const pts=[];for(let i=0;i<=k;i++){const v=VERT[(d1+i)%6];pts.push([v[0]*s,v[1]*s])}
+ const mid=(d1+(k-1)/2)*Math.PI/3;const base={1:.5,2:.34,3:.14,4:-.1,5:-.32}[k];const rr=1-(1-base)*depthMul;
+ const P=[Math.cos(mid)*rr*s*.866,Math.sin(mid)*rr*s*.866];const A=pts[k],B=pts[0];
+ const cp=[(P[0]-.125*(A[0]+B[0]))/.75,(P[1]-.125*(A[1]+B[1]))/.75];const w=(rand()-.5)*s*.35;const pp=[-Math.sin(mid)*w,Math.cos(mid)*w];
+ const c1=[cp[0]+pp[0],cp[1]+pp[1]],c2=[cp[0]-pp[0],cp[1]-pp[1]];const f=p=>p[0].toFixed(1)+' '+p[1].toFixed(1);
+ const curve=`C${f(c1)} ${f(c2)} ${f(B)}`;
+ const fill=kind==='W'?COL.W:kind==='M'?'#eef3f6':'#9cbc47';
+ const stroke=kind==='W'?'stroke="#bfe3f3" stroke-width="2.5"':kind==='M'?'stroke="#7f878e" stroke-width="2.5"':'stroke="#6f8f2e" stroke-width="1.2" stroke-opacity=".6"';
+ const anchor=[Math.cos(mid)*(rr+1)/2*s*.866,Math.sin(mid)*(rr+1)/2*s*.866];
+ return{svg:`<path d="M${pts.map(f).join('L')}${curve}Z" fill="${fill}"/><path d="M${f(A)}${curve}" fill="none" ${stroke} stroke-linecap="round"/>`,anchor}}
+const peak=(x,y,sc=1)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><path d="M-9 5L-2-8L2-3L4-6L10 5Z" fill="#8a929a"/><path d="M-2-8L-5-2L-2-3L0-1L2-3Z" fill="#fff"/></g>`;
+const wave=(x,y)=>`<path d="M${(x-8).toFixed(1)} ${y.toFixed(1)}q4-3 8 0t8 0" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>`;
+const TCACHE={};
+function tileInner(id,rot){const ck=id*6+rot;if(TCACHE[ck])return TCACHE[ck];const I=info(id,rot),T=TILES[id],E=I.E,s=R,rand=rng(id*97+13);
+ let o=`<g clip-path="url(#hc)"><polygon points="${HEXPTS(s)}" fill="${COL[I.c]}"/>`;let deco='';
+ if(I.c==='P'){for(let i=0;i<4;i++)o+=`<circle cx="${((rand()-.5)*s*1.2).toFixed(1)}" cy="${((rand()-.5)*s*1.2).toFixed(1)}" r="${(8+rand()*12).toFixed(1)}" fill="#b4cd58" opacity=".55"/>`}
+ if(I.c==='W'){deco+=wave(-6,-4)+wave(8,10)}
+ if(I.c==='M'){deco+=peak(0,0,1.3)}
+ const add=(run,kind,dm)=>{const b=blob(run,kind,s,dm,rand);o+=b.svg;if(kind==='M')deco+=peak(b.anchor[0],b.anchor[1],run.length>2?1.1:.8);if(kind==='W')deco+=wave(b.anchor[0],b.anchor[1])};
+ if(I.c==='P'){runsOf(E,t=>t==='W').forEach(r=>add(r,'W',1));runsOf(E,t=>t==='M').forEach(r=>add(r,'M',1))}
+ if(I.c==='M'){runsOf(E,t=>t==='P').forEach(r=>add(r,'P',1));runsOf(E,t=>t==='W').forEach(r=>add(r,'W',1))}
+ if(I.c==='W'){runsOf(E,t=>t!=='W').forEach(r=>add(r,'P',1));runsOf(E,t=>t==='M').forEach(r=>add(r,'M',.6))}
+ if(T.deco==='forest'){const fr=rng(id*31+5);for(let i=0;i<9;i++){const a=fr()*6.28,d=fr()*s*.28;const x=Math.cos(a)*d-4,y=Math.sin(a)*d-6;deco+=`<circle cx="${x.toFixed(1)}" cy="${(y+2).toFixed(1)}" r="5.5" fill="#2f5a22"/><circle cx="${(x-1).toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#4f7f33"/>`}}
+ o+=deco+`</g><polygon points="${HEXPTS(s)}" fill="none" stroke="#1d3a55" stroke-opacity=".35" stroke-width="1.5"/>`;
+ return TCACHE[ck]=o}
+function regionPoint(I,reg){const rg=I.plains[reg]||[];if(I.c==='P'||!rg.length)return[0,6];let x=0,y=0;for(const d of rg){x+=Math.cos(d*Math.PI/3);y+=Math.sin(d*Math.PI/3)}const l=Math.hypot(x,y)||1;return[x/l*R*.5,y/l*R*.5]}
+const PC=[{f:'#f2e9d8',s:'#6f6150',t:'#fffaf0'},{f:'#555a60',s:'#1c1f22',t:'#767c83'}];
+const house=(x,y,c,extra='')=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" ${extra}><ellipse cx="2" cy="12" rx="15" ry="4" fill="#000" opacity=".25"/><path d="M-12 11V-1L0-12L12-1V11Z" fill="${PC[c].f}" stroke="${PC[c].s}" stroke-width="1.6" stroke-linejoin="round"/><path d="M-12-1L0-12L12-1" fill="none" stroke="${PC[c].t}" stroke-width="2"/></g>`;
+const cube=(x,y,c)=>`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><ellipse cx="1.5" cy="8" rx="10" ry="3" fill="#000" opacity=".25"/><rect x="-8" y="-8" width="16" height="16" rx="2.5" fill="${PC[c].f}" stroke="${PC[c].s}" stroke-width="1.5"/><rect x="-6" y="-6" width="12" height="4" rx="1.5" fill="${PC[c].t}" opacity=".8"/></g>`;
+const DEFS_SVG=`<defs><clipPath id="hc"><polygon points="${HEXPTS(R)}"/></clipPath><radialGradient id="gw" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#1f5ea3"/><stop offset="1" stop-color="#3b86c6"/></radialGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0b2643" flood-opacity=".45"/></filter></defs>`;
+function thumb(id,rot=0){return`<svg class="thumb" viewBox="${-R-4} ${-R-4} ${2*R+8} ${2*R+8}">${DEFS_SVG}${tileInner(id,rot)}</svg>`}
+
+// ---------- view ----------
+const svg=document.getElementById('board');let view={x:-200,y:-200,w:400,h:400};
+function fit(){const ks=Object.keys(S.board);if(S.phase==='explore')ks.push(...candidateCells());let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ for(const k of ks){const[x,y]=px(...unkey(k));x0=Math.min(x0,x-R);x1=Math.max(x1,x+R);y0=Math.min(y0,y-R);y1=Math.max(y1,y+R)}
+ const pad=R*.4;view={x:x0-pad,y:y0-pad,w:Math.max(x1-x0+2*pad,R*6),h:Math.max(y1-y0+2*pad,R*6)};
+ const cx=(x0+x1)/2,cy=(y0+y1)/2;view.x=cx-view.w/2;view.y=cy-view.h/2}
+function applyView(){svg.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`)}
+
+function render(){if(!S)return;if(!ui.userView)fit();applyView();
+ const human=!isAI(S.turn);let tiles='',pieces='',over='';
+ for(const k in S.board){const T=S.board[k];const[x,y]=px(...unkey(k));tiles+=`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" filter="url(#sh)">${tileInner(T.t,T.r)}</g>`;
+  if(T.p){const[rx,ry]=regionPoint(info(T.t,T.r),T.p.reg);pieces+=T.p.k==='L'?house(x+rx,y+ry,T.p.col):cube(x+rx,y+ry,T.p.col)}}
+ if(S.last&&S.phase==='explore'){const[x,y]=px(...unkey(S.last));over+=`<polygon transform="translate(${x},${y})" points="${HEXPTS(R-2)}" fill="none" stroke="${S.step==='longhouse'?'#ffd55a':'#fff'}" stroke-width="3" stroke-opacity="${S.step==='longhouse'?1:.5}"/>`}
+ if(S.step==='place'){const m=optsMap();for(const k in m){const[x,y]=px(...unkey(k));
+   if(k===ui.sel){over+=`<g transform="translate(${x},${y})" opacity=".92">${tileInner(S.cur,ui.rot)}</g><polygon transform="translate(${x},${y})" points="${HEXPTS(R-1)}" fill="none" stroke="#ffd55a" stroke-width="4"/>`}
+   else over+=`<polygon transform="translate(${x},${y})" points="${HEXPTS(R-4)}" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-width="2.5" stroke-dasharray="7 6" ${human?'class="pulse"':''}/>`}}
+ if(S.step==='longhouse'&&human){const T=S.board[S.last];const I=info(T.t,T.r);const[x,y]=px(...unkey(S.last));
+  I.plains.forEach((rg,i)=>{if(!rg.length)return;const[rx,ry]=regionPoint(I,i);over+=house(x+rx,y+ry,S.mode==='solo'?soloSupply('lh'):S.turn,'class="pulse"')})}
+ if(S.step==='settle'&&human){for(const k in settleMoves(S.turn)){const[x,y]=px(...unkey(k));over+=`<polygon transform="translate(${x},${y})" points="${HEXPTS(R-5)}" fill="${S.turn?'#555a60':'#fffaf0'}" fill-opacity=".35" stroke="#ffd55a" stroke-width="3" class="pulse"/>`}}
+ svg.innerHTML=DEFS_SVG+tiles+over+pieces;
+ renderStatus();renderTray()}
+
+function renderStatus(){const N=NAMES();let h='';
+ if(S.mode==='solo'){h+=`<span class="chip">Tiles left ${S.deck.length}</span><span class="chip"><span class="sw" style="background:${PC[0].f}"></span>⌂ ${S.players[0].lh} · ▪ ${S.players[0].vk}</span><span class="chip"><span class="sw" style="background:${PC[1].f}"></span>⌂ ${S.players[1].lh} · ▪ ${S.players[1].vk}</span>`}
+ else{h+=`<span class="chip">${S.phase==='explore'?'Exploration · '+S.deck.length+' tiles left':S.phase==='settle'?'Settlement':'Game over'}</span>`;
+  for(const p of[0,1])h+=`<span class="chip ${S.phase!=='over'&&S.turn===p?'on':''}"><span class="sw" style="background:${PC[p].f}"></span>${N[p]} · ⌂ ${S.players[p].lh} · ▪ ${S.players[p].vk}</span>`}
+ document.getElementById('status').innerHTML=h}
+
+function renderTray(){const t=document.getElementById('tray');const N=NAMES();const human=!isAI(S.turn);let h='';
+ const who=S.mode==='solo'?'':`<b>${N[S.turn]}</b> — `;
+ if(S.phase==='over'){const r=S.result;
+  if(r.solo){const band=r.total>=58?'Perfect — you have mastered the fjords!':r.total>=39?'Terrific — nearly mastered.':r.total>=35?'Amazing — your clan is thriving.':r.total>=31?'Excellent — getting better.':'Keep at it and try again!';
+   h=`<div class="row"><div class="big">${r.total}</div><div class="msg"><b>${band}</b><br><span class="fine">Vikings ${r.v0+r.v1}${r.v1?` (+${2*r.v1} second colour)`:''} · Sea +${r.best} · Isolated sea −${r.iso}${S.removed?` · ${S.removed} tile(s) removed`:''}</span></div><button class="pri" data-a="menu">New game</button></div>`}
+  else{h=`<div class="row"><div class="msg"><b>${r.winner===0&&S.mode==='ai'?'You win!':r.winner===1&&S.mode==='ai'?'The computer wins.':N[r.winner]+' wins!'}</b>${r.tie?' (tie broken: second to settle wins)':''}<br><span class="fine">${N[0]} ${r.tot[0]}${r.bonus[0]?` (incl. ${r.bonus[0]} uncontested)`:''} · ${N[1]} ${r.tot[1]}${r.bonus[1]?` (incl. ${r.bonus[1]} uncontested)`:''}</span></div><button class="pri" data-a="menu">New game</button></div>`}}
+ else if(!human){h=`<div class="row"><div class="msg">The computer is thinking…</div></div>`}
+ else if(S.step==='choose'){
+  if(S.mode==='solo'){h=`<div class="row"><div class="msg">Draw a new tile, or play your reserved tile.</div>${thumb(S.reserve)}<button class="sec" data-a="reserve">Play reserve</button><button class="pri" data-a="draw">Draw (${S.deck.length})</button></div>`}
+  else{h=`<div class="row"><div class="msg">${who}draw a tile, or take a discarded one.</div><button class="pri" data-a="draw">Draw (${S.deck.length})</button></div><div class="thumbs">${S.discards.map((id,i)=>{const ok=legalOptions(id).length>0;return`<button data-a="disc" data-i="${i}" class="${ok?'ok':''}" ${ok?'':'disabled'} aria-label="Take discarded tile">${thumb(id)}</button>`}).join('')}</div>`}}
+ else if(S.step==='place'){const sel=ui.sel;
+  h=`<div class="row">${thumb(S.cur,ui.rot)}<div class="msg">${who}${sel?'Tap the tile again or rotate, then place.':'Tap a dashed space to try your tile there.'}${S.reserve!=null&&S.mode==='solo'?' <span class="fine">(Reserve held)</span>':''}</div></div>
+  <div class="row" style="margin-top:8px"><button class="sec" data-a="rl" aria-label="Rotate left">⟲</button><button class="sec" data-a="rr" aria-label="Rotate right">⟳</button>
+  ${S.mode==='solo'&&S.reserve==null&&S.curSrc==='deck'&&S.deck.length?'<button class="sec" data-a="aside">Set aside</button>':''}
+  <button class="pri" data-a="place" ${sel&&optsMap()[sel]?.includes(ui.rot)?'':'disabled'} style="flex:1">Place tile</button></div>`}
+ else if(S.step==='longhouse'){const left=S.mode==='solo'?S.players[0].lh+S.players[1].lh:S.players[S.turn].lh;
+  h=`<div class="row"><div class="msg">${who}tap the glowing house to found a longhouse here (${left} left)${S.mode==='solo'?' — vikings fill the neighbouring plains':''}.</div><button class="sec" data-a="skip">No longhouse</button></div>`}
+ else if(S.step==='settle'){h=`<div class="row"><div class="msg">${who}tap a highlighted tile to place a viking (${S.players[S.turn].vk} left).</div></div>`}
+ t.innerHTML=h}
+
+// ---------- input ----------
+document.getElementById('tray').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a==='menu')return openOv('ovMenu');if(!S)return;if(isAI(S.turn)&&S.phase!=='over')return;
+ if(a==='draw')chooseDraw();else if(a==='reserve')chooseReserve();else if(a==='disc')chooseDiscard(+b.dataset.i);
+ else if(a==='aside')setAside();else if(a==='place')placeSelected();else if(a==='skip')skipLonghouse();
+ else if(a==='rl'||a==='rr')rotate(a==='rr'?1:-1)});
+function rotate(dir){if(ui.sel){const rots=optsMap()[ui.sel];if(!rots)return;const sorted=[...rots].sort((a,b)=>a-b);let i=sorted.indexOf(ui.rot);
+  ui.rot=i<0?sorted[0]:sorted[(i+(dir>0?1:sorted.length-1))%sorted.length]}else ui.rot=(ui.rot+dir+6)%6;render()}
+function tapAt(x,y){if(!S||S.phase==='over'||isAI(S.turn))return;const[q,r]=axRound((SQ3/3*x-y/3)/R,(2/3*y)/R);const k=key(q,r);
+ if(S.step==='place'){const rots=optsMap()[k];if(!rots)return;if(ui.sel===k)return rotate(1);ui.sel=k;if(!rots.includes(ui.rot))ui.rot=rots[0];render()}
+ else if(S.step==='longhouse'&&k===S.last){const T=S.board[k];const I=info(T.t,T.r);const[cx,cy]=px(q,r);let b=-1,bd=1e9;
+  I.plains.forEach((rg,i)=>{if(!rg.length)return;const[rx,ry]=regionPoint(I,i);const d=Math.hypot(cx+rx-x,cy+ry-y);if(d<bd){bd=d;b=i}});if(b>=0)placeLonghouse(b)}
+ else if(S.step==='settle')placeViking(k)}
+const ptrs=new Map();let moved=0,pinch=null;
+function toSvg(cx,cy){const p=svg.createSVGPoint();p.x=cx;p.y=cy;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function scale(){const b=svg.getBoundingClientRect();return Math.min(b.width/view.w,b.height/view.h)}
+function zoomAt(x,y,f){f=Math.max(.3,Math.min(3,f));if(view.w*f<R*2.5||view.w*f>R*60)return;view.x=x-(x-view.x)*f;view.y=y-(y-view.y)*f;view.w*=f;view.h*=f;ui.userView=true;applyView()}
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=ptrs.size>1?99:0;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+svg.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+ if(ptrs.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved>8){const s=scale();view.x-=dx/s;view.y-=dy/s;ui.userView=true;applyView()}}
+ p.x=e.clientX;p.y=e.clientY;if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const m=toSvg((a.x+b.x)/2,(a.y+b.y)/2);zoomAt(m.x,m.y,pinch/d);pinch=d}});
+const up=e=>{if(ptrs.has(e.pointerId)&&ptrs.size===1&&moved<=8){const p=toSvg(e.clientX,e.clientY);tapAt(p.x,p.y)}ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch=null});
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=toSvg(e.clientX,e.clientY);zoomAt(p.x,p.y,e.deltaY>0?1.12:1/1.12)},{passive:false});
+addEventListener('resize',()=>S&&render());
+addEventListener('keydown',e=>{if(!S||S.step!=='place')return;if(e.key==='r'||e.key==='ArrowRight')rotate(1);if(e.key==='ArrowLeft')rotate(-1);if(e.key==='Enter')placeSelected()});
+
+// ---------- overlays ----------
+function openOv(id){if(id==='ovMenu')document.getElementById('bResume').style.display=S&&S.phase!=='over'?'none':(loadSave()&&!S?'':'none');document.getElementById(id).classList.add('show')}
+function closeOv(){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'))}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>newGame(b.dataset.mode,document.getElementById('optEasy').checked,+document.getElementById('optRemove').value)));
+document.getElementById('bMenu').onclick=()=>openOv('ovMenu');
+document.getElementById('bRules').onclick=()=>openOv('ovRules');
+document.getElementById('bCloseRules').onclick=closeOv;
+document.getElementById('bCloseMenu').onclick=()=>{if(S)closeOv()};
+document.getElementById('bResume').onclick=()=>{const s=loadSave();if(s){S=s;closeOv();render();maybeAI()}};
+document.getElementById('bFit').onclick=()=>{ui.userView=false;S&&render()};
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o&&S)closeOv()}));
+
+// boot: resume if a game is saved, otherwise show menu over a demo map
+const saved=loadSave();
+if(saved){S=saved;render();maybeAI()}
+else{S={mode:'solo',phase:'explore',board:{[key(0,0)]:{t:0,r:0,p:null},[key(-1,1)]:{t:1,r:0,p:null},[key(0,1)]:{t:2,r:0,p:null}},deck:[],discards:[],reserve:null,players:[{lh:4,vk:20},{lh:4,vk:20}],step:null,turn:0};
+ render();document.getElementById('tray').innerHTML='<div class="row"><div class="msg">Choose a game mode to begin.</div><button class="pri" data-a="menu">New game</button></div>';S=null;openOv('ovMenu')}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+window.__fj={get S(){return S},newGame,legalOptions,info,TILES,ui,optsMap,placeSelected,placeLonghouse,skipLonghouse,chooseDraw,placeViking,settleMoves,setAside,chooseReserve,chooseDiscard,canPlaceAt};
+}
+</script>
+</body>
+</html>
